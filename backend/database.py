@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+import certifi
 from dotenv import load_dotenv
 from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -11,12 +12,13 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env", override=False)
 
 
-# Local MySQL configuration
+# MySQL configuration
 DB_HOST = os.getenv("DB_HOST", "127.0.0.1").strip()
 DB_PORT = int(os.getenv("DB_PORT", "3306"))
 DB_USER = os.getenv("DB_USER", "root").strip()
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = os.getenv("DB_NAME", "library_db").strip()
+DB_SSL = os.getenv("DB_SSL", "false").strip().lower() == "true"
 
 
 # Validate configuration
@@ -44,9 +46,17 @@ DATABASE_URL = URL.create(
 )
 
 
+# Cloud databases (like TiDB) need an encrypted connection
+connect_args = {}
+
+if DB_SSL:
+    connect_args["ssl"] = {"ca": certifi.where()}
+
+
 # Create database engine
 engine = create_engine(
     DATABASE_URL,
+    connect_args=connect_args,
     pool_pre_ping=True,
     pool_recycle=1800,
     echo=False
